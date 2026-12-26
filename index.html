@@ -1,39 +1,78 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="styles.css">
-    <title>ChatGPT App</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PukiGPT</title>
+    <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-    <header>
-        <nav>
-            <div class="logo">PukiGPT</div>
-            <ul class="menu">
-                <li><a href="#">Home</a></li>
-                <li><a href="#">About</a></li>
-                <li><a href="#">Contact</a></li>
-            </ul>
-        </nav>
-    </header>
-    
-    <main>
-        <div class="chat-container">
-            <div class="chat-messages" id="chat-messages">
-                <!-- Chat messages will be added dynamically here -->
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-top">
+                <div class="brand">
+                    <span class="brand-mark">P</span>
+                    <span class="brand-name">PukiGPT</span>
+                </div>
+                <button type="button" id="new-chat" class="new-chat">+ New chat</button>
             </div>
-        </div>
-        
-        <div class="chat-input-container">
-            <input type="text" id="message-input" placeholder="Type your message...">
-            <button id="send-button" aria-label="Send Message">Send</button>
-        </div>
-    </main>
-    
-    <footer>
-        <p>&copy; 2023 ChatGPT App. All rights reserved.</p>
-    </footer>
+
+            <nav class="conversations" aria-label="Conversations">
+                <p class="conv-label">Today</p>
+                <ul>
+                    <li class="conv-item active">Puki demo</li>
+                    <li class="conv-item">Streaming text test</li>
+                    <li class="conv-item">Say hello</li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-chip">
+                    <span class="avatar avatar-user">U</span>
+                    <span class="user-name">You</span>
+                </div>
+                <p class="copyright">&copy; <span id="year">2026</span> PukiGPT</p>
+            </div>
+        </aside>
+
+        <!-- Main panel -->
+        <main class="main">
+            <header class="topbar">
+                <button type="button" id="toggle-sidebar" class="icon-btn" aria-label="Toggle sidebar">&#9776;</button>
+                <div class="topbar-title">PukiGPT</div>
+                <div class="topbar-model">Demo &middot; simulated replies</div>
+            </header>
+
+            <section class="chat-wrap">
+                <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Chat messages">
+                    <div class="empty-state" id="empty-state">
+                        <div class="empty-logo">P</div>
+                        <h1>How can I help you today?</h1>
+                        <p class="empty-sub">This is a demo &mdash; PukiGPT streams the word &ldquo;Puki&rdquo; back to you. No real model is attached.</p>
+                        <div class="chips">
+                            <button type="button" class="chip">Tell me a joke</button>
+                            <button type="button" class="chip">Explain quantum computing</button>
+                            <button type="button" class="chip">Write a haiku</button>
+                            <button type="button" class="chip">Say hello</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <footer class="composer">
+                <div class="composer-inner">
+                    <textarea id="message-input" rows="1" placeholder="Message PukiGPT&hellip;" aria-label="Type your message"></textarea>
+                    <button type="button" id="send-button" class="send-btn" aria-label="Send Message" disabled>
+                        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                            <path fill="currentColor" d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path>
+                        </svg>
+                    </button>
+                </div>
+                <p class="composer-hint">PukiGPT can make mistakes. Enter to send &middot; Shift+Enter for a new line.</p>
+            </footer>
+        </main>
+    </div>
 
     <script src="script.js"></script>
 </body>

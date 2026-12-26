@@ -1,94 +1,219 @@
 document.addEventListener("DOMContentLoaded", () => {
+    const app = document.querySelector(".app");
     const chatMessages = document.getElementById("chat-messages");
     const messageInput = document.getElementById("message-input");
     const sendButton = document.getElementById("send-button");
+    const newChatBtn = document.getElementById("new-chat");
+    const toggleSidebarBtn = document.getElementById("toggle-sidebar");
+    const emptyState = document.getElementById("empty-state");
+    const yearEl = document.getElementById("year");
 
-    // Function to add a new message to the chat container
-    function addMessage(user, content) {
-        const messageDiv = document.createElement("div");
-        messageDiv.className = "message";
-        messageDiv.innerHTML = `
-            <span class="user">${user}</span>
-            <br> <!-- Add <br> element to start message from new line -->
-            <span class="content">${content}</span>
-            <span class="delete-button">Delete</span>
-        `;
-        chatMessages.appendChild(messageDiv);
-        chatMessages.scrollTop = chatMessages.scrollHeight; // Auto-scroll to the bottom
+    let isResponding = false;
 
-        // Event listener for the delete button
-        const deleteButton = messageDiv.querySelector(".delete-button");
-        deleteButton.addEventListener("click", () => {
-            messageDiv.remove();
-        });
+    function scrollToBottom() {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
-    // Function to handle sending messages
-    function sendMessage() {
-        const message = messageInput.value.trim();
-        if (message) {
-            messageInput.value = "";
+    function hideEmptyState() {
+        if (emptyState) emptyState.style.display = "none";
+    }
+    function showEmptyState() {
+        if (emptyState) emptyState.style.display = "";
+    }
 
-            const userMessage = document.createElement("div");
-            userMessage.className = "message user-message"; // Apply the user-message class
-            userMessage.innerHTML = `<span class="user">You: </span><span class="content"></span>`;
-            chatMessages.appendChild(userMessage);
-            const userMessageContent = userMessage.querySelector(".content");
+    function setResponding(value) {
+        isResponding = value;
+        if (app) app.classList.toggle("is-responding", value);
+    }
 
-            // Simulate streaming text effect for user's message
-            let currentCharacter = 0;
-            const typingInterval = setInterval(() => {
-                if (currentCharacter < message.length) {
-                    const nextCharacter = message.charAt(currentCharacter);
-                    userMessageContent.textContent += nextCharacter;
-                    currentCharacter++;
-                } else {
-                    clearInterval(typingInterval);
-
-                    // Generate a random number of "Meon" responses between 5 and 10
-                    const meonResponses = ["Puki"]; // Start with one "Meon"
-                    const numResponses = Math.floor(Math.random() * 6) + 1; // Random number between 5 and 10
-                    for (let i = 0; i < numResponses; i++) {
-                        meonResponses.push("Puki");
-                    }
-                    const meonResponseString = meonResponses.join(" ");
-                    // Adjust typing interval based on the length of ChatGPT's response
-                    const typingIntervalGpt = 100 - Math.min(80, Math.floor(meonResponseString.length / 5));
-                    setTimeout(() => {
-                        // Show ChatGPT's response with streaming text effect
-                        const chatGptMessage = document.createElement("div");
-                        chatGptMessage.className = "message ai-message"; // Apply the ai-message class
-                        chatGptMessage.innerHTML = `<span class="user">PukiGPT: </span><span class="content"></span>`;
-                        chatMessages.appendChild(chatGptMessage);
-                        const chatGptMessageContent = chatGptMessage.querySelector(".content");
-
-                        let currentCharacterGpt = 0;
-                        const typingIntervalChatGpt = setInterval(() => {
-                            if (currentCharacterGpt < meonResponseString.length) {
-                                const nextCharacterGpt = meonResponseString.charAt(currentCharacterGpt);
-                                chatGptMessageContent.textContent += nextCharacterGpt;
-                                currentCharacterGpt++;
-                            } else {
-                                clearInterval(typingIntervalChatGpt);
-                            }
-                        }, typingIntervalGpt); // Time interval between each character (adjust as needed)
-
-                        // Auto-scroll to the bottom after ChatGPT's response is finished typing
-                        chatMessages.scrollTop = chatMessages.scrollHeight;
-                    }, 800); // Add a slight delay before the responses appear (for a more natural effect)
-                }
-            }, 40); // Time interval between each character (adjust as needed)
+    // Remove a message, cancelling any in-flight typing timers first so we
+    // don't leak intervals that keep writing to a detached DOM node.
+    function removeMessage(messageDiv) {
+        (messageDiv._timers || []).forEach(clearInterval);
+        messageDiv._timers = [];
+        if (typeof messageDiv._onRemove === "function") {
+            messageDiv._onRemove();
+        }
+        messageDiv.remove();
+        // If the conversation is now empty, bring the welcome screen back.
+        if (!chatMessages.querySelector(".message")) {
+            showEmptyState();
         }
     }
 
-    // Event listener for the send button
-    sendButton.addEventListener("click", sendMessage);
+    // Build a message element using textContent only (never innerHTML with
+    // user data) so untrusted input can't inject markup.
+    function createMessage(label, messageClass, avatarText, avatarClass) {
+        const messageDiv = document.createElement("div");
+        messageDiv.className = "message " + messageClass;
+        messageDiv._timers = [];
 
-    // Event listener for the enter key on the message input
-    messageInput.addEventListener("keyup", (event) => {
-        if (event.keyCode === 13) {
+        const avatar = document.createElement("div");
+        avatar.className = "avatar " + avatarClass;
+        avatar.textContent = avatarText;
+        messageDiv.appendChild(avatar);
+
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = label;
+        bubble.appendChild(meta);
+
+        const contentSpan = document.createElement("span");
+        contentSpan.className = "content";
+        bubble.appendChild(contentSpan);
+
+        messageDiv.appendChild(bubble);
+
+        if (messageClass === "user-message") {
+            const deleteButton = document.createElement("span");
+            deleteButton.className = "delete-button";
+            deleteButton.textContent = "Delete";
+            deleteButton.setAttribute("role", "button");
+            deleteButton.setAttribute("tabindex", "0");
+            deleteButton.addEventListener("click", () => removeMessage(messageDiv));
+            deleteButton.addEventListener("keydown", (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    removeMessage(messageDiv);
+                }
+            });
+            bubble.appendChild(deleteButton);
+        }
+
+        hideEmptyState();
+        chatMessages.appendChild(messageDiv);
+        scrollToBottom();
+        return { messageDiv, contentSpan };
+    }
+
+    // Type `text` into `element` one character at a time, scrolling as it
+    // grows. Returns the interval id so it can be cancelled if the message
+    // is deleted mid-stream.
+    function typeText(element, text, intervalMs, onComplete) {
+        let i = 0;
+        const timer = setInterval(() => {
+            if (i < text.length) {
+                element.textContent += text.charAt(i);
+                i++;
+                scrollToBottom();
+            } else {
+                clearInterval(timer);
+                if (typeof onComplete === "function") {
+                    onComplete();
+                }
+            }
+        }, intervalMs);
+        return timer;
+    }
+
+    function resetLock() {
+        setResponding(false);
+        sendButton.disabled = !messageInput.value.trim();
+        messageInput.focus();
+    }
+
+    // Handle sending a message and simulating PukiGPT's reply.
+    function sendMessage(text) {
+        const message = (text != null ? String(text) : messageInput.value).trim();
+        if (!message || isResponding) {
+            return;
+        }
+
+        messageInput.value = "";
+        autoResize();
+        updateSendState();
+        setResponding(true);
+        sendButton.disabled = true;
+
+        const { messageDiv: userDiv, contentSpan: userContent } =
+            createMessage("You", "user-message", "U", "avatar-user");
+
+        // If the user deletes their own message before the reply is generated,
+        // cancel the pending reply and release the input lock.
+        userDiv._onRemove = () => {
+            if (userDiv._pendingTimeout) {
+                clearTimeout(userDiv._pendingTimeout);
+            }
+            resetLock();
+        };
+
+        userDiv._timers.push(typeText(userContent, message, 35, () => {
+            userDiv._pendingTimeout = setTimeout(() => {
+                const { messageDiv: aiDiv, contentSpan: aiContent } =
+                    createMessage("PukiGPT", "ai-message", "P", "avatar-ai");
+                aiDiv._onRemove = resetLock;
+
+                // Simulate between 5 and 10 "Puki" responses.
+                const numResponses = Math.floor(Math.random() * 6) + 5; // 5..10
+                const response = Array(numResponses).fill("Puki").join(" ");
+
+                // Typing speed eases slightly with response length.
+                const intervalMs = Math.max(
+                    18,
+                    90 - Math.min(70, Math.floor(response.length / 5))
+                );
+
+                aiDiv._timers.push(
+                    typeText(aiContent, response, intervalMs, resetLock)
+                );
+            }, 700); // Slight delay before the reply appears (more natural feel)
+        }));
+    }
+
+    function updateSendState() {
+        sendButton.disabled = isResponding || !messageInput.value.trim();
+    }
+
+    function autoResize() {
+        messageInput.style.height = "auto";
+        messageInput.style.height = Math.min(messageInput.scrollHeight, 200) + "px";
+    }
+
+    sendButton.addEventListener("click", () => sendMessage());
+
+    messageInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
             sendMessage();
         }
     });
+    messageInput.addEventListener("input", () => {
+        autoResize();
+        updateSendState();
+    });
 
+    if (newChatBtn) {
+        newChatBtn.addEventListener("click", () => {
+            chatMessages.querySelectorAll(".message").forEach((m) => m.remove());
+            showEmptyState();
+            messageInput.value = "";
+            autoResize();
+            updateSendState();
+            messageInput.focus();
+        });
+    }
+
+    // Suggestion chips in the welcome screen prefill and send a prompt.
+    chatMessages.querySelectorAll(".chip").forEach((chip) => {
+        chip.addEventListener("click", () => sendMessage(chip.textContent.trim()));
+    });
+
+    if (toggleSidebarBtn && app) {
+        toggleSidebarBtn.addEventListener("click", () => {
+            if (window.matchMedia("(max-width: 760px)").matches) {
+                app.classList.toggle("sidebar-open");
+            } else {
+                app.classList.toggle("sidebar-collapsed");
+            }
+        });
+    }
+
+    if (yearEl) {
+        yearEl.textContent = String(new Date().getFullYear());
+    }
+
+    updateSendState();
 });
