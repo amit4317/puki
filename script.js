@@ -86,7 +86,7 @@ document.addEventListener("DOMContentLoaded", () => {
         hideEmptyState();
         chatMessages.appendChild(messageDiv);
         scrollToBottom();
-        return { messageDiv, contentSpan };
+        return { messageDiv, contentSpan, bubble };
     }
 
     // Type `text` into `element` one character at a time, scrolling as it
@@ -142,9 +142,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         userDiv._timers.push(typeText(userContent, message, 35, () => {
             userDiv._pendingTimeout = setTimeout(() => {
-                const { messageDiv: aiDiv, contentSpan: aiContent } =
+                const { messageDiv: aiDiv, contentSpan: aiContent, bubble } =
                     createMessage("PukiGPT", "ai-message", "P", "avatar-ai");
                 aiDiv._onRemove = resetLock;
+
+                // Blinking caret shown while the reply streams in.
+                const caret = document.createElement("span");
+                caret.className = "caret";
+                bubble.appendChild(caret);
 
                 // Simulate between 5 and 10 "Puki" responses.
                 const numResponses = Math.floor(Math.random() * 6) + 5; // 5..10
@@ -156,9 +161,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     90 - Math.min(70, Math.floor(response.length / 5))
                 );
 
-                aiDiv._timers.push(
-                    typeText(aiContent, response, intervalMs, resetLock)
-                );
+                aiDiv._timers.push(typeText(aiContent, response, intervalMs, () => {
+                    caret.remove();
+                    resetLock();
+                }));
             }, 700); // Slight delay before the reply appears (more natural feel)
         }));
     }
